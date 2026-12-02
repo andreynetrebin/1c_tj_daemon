@@ -154,6 +154,11 @@ class ClickHouseLoader:
                 rows Nullable(UInt64),
                 rowsAffected Nullable(Int64),
                 description String,
+                agentURL String,
+                procURL String,
+                pid Nullable(UInt32),
+                processID String,
+                txt String CODEC(ZSTD(3)),
                 data String CODEC(ZSTD(3)),
                 severity LowCardinality(String),
                 category LowCardinality(String),
@@ -165,6 +170,15 @@ class ClickHouseLoader:
             ORDER BY (timestamp, event_name)
             TTL timestamp + INTERVAL 30 DAY
             SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1
+        """)
+        # Backward-compatible schema migration for existing installations.
+        self.client.command(f"""
+            ALTER TABLE {db}.{quoted}
+                ADD COLUMN IF NOT EXISTS agentURL String,
+                ADD COLUMN IF NOT EXISTS procURL String,
+                ADD COLUMN IF NOT EXISTS pid Nullable(UInt32),
+                ADD COLUMN IF NOT EXISTS processID String,
+                ADD COLUMN IF NOT EXISTS txt String CODEC(ZSTD(3))
         """)
         logger.info(f"✅ Таблица {db}.{quoted} готова")
 
@@ -217,6 +231,11 @@ class ClickHouseLoader:
                     e.get('rows'),
                     e.get('rowsAffected'),
                     e.get('description', ''),
+                    e.get('agentURL', ''),
+                    e.get('procURL', ''),
+                    e.get('pid'),
+                    e.get('processID', ''),
+                    (e.get('txt') or '')[:100000],
                     (e.get('data') or '')[:100000],
                     e.get('severity', 'info'),
                     e.get('category', 'other'),
@@ -233,7 +252,8 @@ class ClickHouseLoader:
                     'tableName', 'context', 'sql', 'sdbl', 'planSQLText', 'exception',
                     'locks', 'waitConnections', 'deadlockConnectionIntersections',
                     'lkaid', 'lka', 'lkp', 'lkpid', 'lksrc', 'rows', 'rowsAffected',
-                    'description', 'data', 'severity', 'category'
+                    'description', 'agentURL', 'procURL', 'pid', 'processID', 'txt',
+                    'data', 'severity', 'category'
                 ]
             )
             logger.debug(f"✅ Вставлено {len(rows)} событий")
@@ -423,13 +443,14 @@ def _parse_props(prop_str: str) -> Dict[str, str]:
 
 
 # Keep the existing text-field storage policy, but apply it during parsing.
-_TRUNCATED_PROPERTIES = {'Context', 'Sql', 'SQL', 'Sdbl', 'planSQLText', 'Exception', 'Data'}
+_TRUNCATED_PROPERTIES = {'Context', 'Sql', 'SQL', 'Sdbl', 'planSQLText', 'Exception', 'Data', 'Txt'}
 _STORED_PROPERTIES = _TRUNCATED_PROPERTIES | {
     'p:processName', 't:computerName', 't:connectID', 'Usr', 'dbpid',
     'OSThread', 'SessionID', 'Trans', 'Func', 'Module', 'Method', 'Memory',
     'MemoryPeak', 'InBytes', 'OutBytes', 'CpuTime', 'tableName', 'Locks',
     'WaitConnections', 'DeadlockConnectionIntersections', 'lkaid', 'lka',
-    'lkp', 'lkpid', 'lksrc', 'Rows', 'RowsAffected', 'Description'
+    'lkp', 'lkpid', 'lksrc', 'Rows', 'RowsAffected', 'Description',
+    'agentURL', 'procURL', 'Pid', 'ProcessID', 'Txt'
 }
 _KEY_TOKEN = re.compile(r"""['",=]""")
 _VALUE_TOKEN = re.compile(r"""['",]""")
@@ -548,6 +569,16 @@ def _build_event(timestamp: datetime, event_name: str, level: int,
     """Построить событие из сырых данных"""
     try:
         props = props_str if isinstance(props_str, dict) else _parse_props(props_str)
+        txt = props.get('Txt', '')[:100000]
+        # PROC/CONN may carry ProcessID and pid only inside the quoted Txt value.
+        process_id = props.get('ProcessID', '')
+        if not process_id:
+            match = re.search(r'\\bProcessID\\s*=\\s*([^,\\s]+)', txt, re.IGNORECASE)
+            process_id = match.group(1) if match else ''
+        pid_value = props.get('Pid')
+        if pid_value is None:
+            match = re.search(r'\\bpid\\s*=\\s*(\\d+)', txt, re.IGNORECASE)
+            pid_value = match.group(1) if match else None
         return {
             'timestamp': timestamp,
             'directory_name': directory_name,
@@ -589,6 +620,11 @@ def _build_event(timestamp: datetime, event_name: str, level: int,
             'rows': _nullable_int(props.get('Rows'), 'UInt64'),
             'rowsAffected': _nullable_int(props.get('RowsAffected'), 'Int64'),
             'description': props.get('Description', ''),
+            'agentURL': props.get('agentURL', ''),
+            'procURL': props.get('procURL', ''),
+            'pid': _nullable_int(pid_value, 'UInt32'),
+            'processID': process_id,
+            'txt': txt,
             'data': props.get('Data', '')[:100000],
             'severity': 'info',
             'category': 'other',
