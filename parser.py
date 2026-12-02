@@ -576,7 +576,7 @@ def _build_event(timestamp: datetime, event_name: str, level: int,
             match = re.search(r'\bProcessID\s*=\s*([^,\s]+)', txt, re.IGNORECASE)
             process_id = match.group(1) if match else ''
         pid_value = props.get('Pid')
-        if pid_value is None:
+        if not pid_value:
             match = re.search(r'\bpid\s*=\s*(\d+)', txt, re.IGNORECASE)
             pid_value = match.group(1) if match else None
         return {
