@@ -797,11 +797,7 @@ class TJLogDaemon:
 
     def __init__(self):
         self.root_dir = Path(settings.parser_root_directory)
-        self.watch_dirs = [
-            "SQL_Locks", "1C_Culprits", "Trans", "1C_Victims",
-            "47044381-d7a4-4e94-af24-fe6fc38b754a",
-            "a76a488a-ceaf-4640-acf8-25fcf0fd68d3",
-        ]
+        self.watch_dirs = settings.watch_directories
         self.excluded_dirs = set([
             d.strip() for d in settings.parser_excluded_dirs.split(',') if d.strip()
         ])
