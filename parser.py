@@ -573,11 +573,11 @@ def _build_event(timestamp: datetime, event_name: str, level: int,
         # PROC/CONN may carry ProcessID and pid only inside the quoted Txt value.
         process_id = props.get('ProcessID', '')
         if not process_id:
-            match = re.search(r'\\bProcessID\\s*=\\s*([^,\\s]+)', txt, re.IGNORECASE)
+            match = re.search(r'\bProcessID\s*=\s*([^,\s]+)', txt, re.IGNORECASE)
             process_id = match.group(1) if match else ''
         pid_value = props.get('Pid')
         if pid_value is None:
-            match = re.search(r'\\bpid\\s*=\\s*(\\d+)', txt, re.IGNORECASE)
+            match = re.search(r'\bpid\s*=\s*(\d+)', txt, re.IGNORECASE)
             pid_value = match.group(1) if match else None
         return {
             'timestamp': timestamp,
