@@ -20,13 +20,13 @@ def _event(props, event_name="PROC"):
 def test_attn_properties_are_extracted():
     props = _parse_props(
         r"process=ragent,OSThread=53228,Descr=Process is abandoned,"
-        r"agentURL=tcp\://WMS:1540,procURL=tcp\\://WMS:1561,Pid=15704,Name=rphost"
+        r"agentURL=tcp\://WMS:1540,procURL=tcp\://WMS:1561,Pid=15704,Name=rphost"
     )
 
     event = _event(props, "ATTN")
 
-    assert event["agentURL"] == r"tcp\\://WMS:1540"
-    assert event["procURL"] == r"tcp\\://WMS:1561"
+    assert event["agentURL"] == r"tcp\://WMS:1540"
+    assert event["procURL"] == r"tcp\://WMS:1561"
     assert event["pid"] == 15704
 
 
