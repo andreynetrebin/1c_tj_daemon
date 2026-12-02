@@ -449,7 +449,7 @@ _STORED_PROPERTIES = _TRUNCATED_PROPERTIES | {
     'OSThread', 'SessionID', 'Trans', 'Func', 'Module', 'Method', 'Memory',
     'MemoryPeak', 'InBytes', 'OutBytes', 'CpuTime', 'tableName', 'Locks',
     'WaitConnections', 'DeadlockConnectionIntersections', 'lkaid', 'lka',
-    'lkp', 'lkpid', 'lksrc', 'Rows', 'RowsAffected', 'Description',
+    'lkp', 'lkpid', 'lksrc', 'Rows', 'RowsAffected', 'Descr', 'Description',
     'agentURL', 'procURL', 'Pid', 'ProcessID', 'Txt'
 }
 _KEY_TOKEN = re.compile(r"""['",=]""")
@@ -619,7 +619,7 @@ def _build_event(timestamp: datetime, event_name: str, level: int,
             'lksrc': props.get('lksrc', ''),
             'rows': _nullable_int(props.get('Rows'), 'UInt64'),
             'rowsAffected': _nullable_int(props.get('RowsAffected'), 'Int64'),
-            'description': props.get('Description', ''),
+            'description': props.get('Descr', props.get('Description', '')),
             'agentURL': props.get('agentURL', ''),
             'procURL': props.get('procURL', ''),
             'pid': _nullable_int(pid_value, 'UInt32'),
