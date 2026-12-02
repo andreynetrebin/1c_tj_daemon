@@ -81,3 +81,11 @@ def test_streaming_properties_retains_new_fields():
     assert props["Pid"] == "15704"
     assert props["ProcessID"] == "abc-123"
     assert props["Txt"] == "Supervision time expired. pid=15704."
+
+def test_descr_property_maps_to_description_column():
+    props = _parse_props("process=ragent,Descr=Process is abandoned")
+
+    event = _event(props, "ATTN")
+
+    assert event["description"] == "Process is abandoned"
+
